@@ -134,8 +134,8 @@ public class LongAs2IntsCodec implements LongCODEC {
             highPart = !highPart;
         }
 
-        // TODO What would be a relevant buffer size?
-        int[] buffer = new int[inlength * 16];
+        // A packed block can expand beyond a fixed multiple of its compressed size.
+        int[] buffer = new int[out.length - outpos.get()];
 
         IntWrapper highPartsOutPosition = new IntWrapper();
         highPartsCodec.uncompress(compressedHighParts,

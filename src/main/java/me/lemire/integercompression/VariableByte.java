@@ -41,7 +41,7 @@ public class VariableByte implements IntegerCODEC, ByteIntegerCODEC, SkippableIn
             IntWrapper outpos) {
         if (inlength == 0)
             return;
-        ByteBuffer buf = makeBuffer(inlength * 8);
+        ByteBuffer buf = makeBuffer(Math.multiplyExact(maxCompressedWords(inlength), Integer.BYTES));
         buf.order(ByteOrder.LITTLE_ENDIAN);
         for (int k = inpos.get(); k < inpos.get() + inlength; ++k) {
             final long val = in[k] & 0xFFFFFFFFL; // To be consistent with
@@ -210,12 +210,16 @@ public class VariableByte implements IntegerCODEC, ByteIntegerCODEC, SkippableIn
         inpos.set(p + (s!=0 ? 1 : 0));
     }
 
+    private static int maxCompressedWords(int inlength) {
+        long bytes = (long) inlength * MAX_BYTES_PER_INT;
+        return Math.toIntExact((bytes + Integer.BYTES - 1) / Integer.BYTES);
+    }
+
     @Override
     public int maxHeadlessCompressedLength(IntWrapper compressedPositions, int inlength) {
-        int maxLengthInBytes = inlength * MAX_BYTES_PER_INT;
-        int maxLengthInInts = (maxLengthInBytes + Integer.BYTES - 1) / Integer.BYTES;
+        int words = maxCompressedWords(inlength);
         compressedPositions.add(inlength);
-        return maxLengthInInts;
+        return words;
     }
 
     /**

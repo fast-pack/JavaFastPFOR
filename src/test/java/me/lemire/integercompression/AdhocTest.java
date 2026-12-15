@@ -11,9 +11,11 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import me.lemire.integercompression.differential.*;
+import me.lemire.longcompression.LongVariableByte;
 
 import static me.lemire.integercompression.TestUtils.*;
 
+import java.nio.ByteBuffer;
 import java.util.Arrays;
 
 /**
@@ -21,6 +23,49 @@ import java.util.Arrays;
  */
 @SuppressWarnings({  "static-method" })
 public class AdhocTest {
+
+    @Test
+    public void testVariableByteBufferPadding() {
+        for (int length = 1; length <= 8; length++) {
+            int words = (5 * length + 3) / 4;
+            int[] input = new int[length];
+            long[] longs = new long[length];
+            Arrays.fill(input, -1);
+            Arrays.fill(longs, -1L);
+
+            VariableByte plain = new VariableByte() {
+                @Override
+                protected ByteBuffer makeBuffer(int size) {
+                    Assert.assertEquals(words * Integer.BYTES, size);
+                    return ByteBuffer.allocate(size);
+                }
+            };
+            plain.compress(input, new IntWrapper(), length, new int[words], new IntWrapper());
+
+            IntegratedVariableByte delta = new IntegratedVariableByte() {
+                @Override
+                protected ByteBuffer makeBuffer(int size) {
+                    Assert.assertEquals(words * Integer.BYTES, size);
+                    return ByteBuffer.allocate(size);
+                }
+            };
+            for (int i = 0; i < length; i++) {
+                input[i] = -i - 1; // Each delta is -1 and uses all five bytes.
+            }
+            delta.compress(input, new IntWrapper(), length, new int[words], new IntWrapper());
+            delta.headlessCompress(input, new IntWrapper(), length, new int[words],
+                    new IntWrapper(), new IntWrapper());
+
+            LongVariableByte wide = new LongVariableByte() {
+                @Override
+                protected ByteBuffer makeBuffer(int size) {
+                    Assert.assertEquals(words * Long.BYTES, size);
+                    return ByteBuffer.allocate(size);
+                }
+            };
+            wide.compress(longs, new IntWrapper(), length, new long[words], new IntWrapper());
+        }
+    }
 
     @Test
     public void testIssue59() {

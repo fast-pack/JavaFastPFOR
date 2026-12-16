@@ -42,8 +42,7 @@ public class LongVariableByte implements LongCODEC, ByteLongCODEC, SkippableLong
             IntWrapper outpos) {
         if (inlength == 0)
             return;
-        // Worst case: we write 10 bytes per long, hence 2 longs for a long, hence 16 bytes per long
-        ByteBuffer buf = makeBuffer(inlength * 16);
+        ByteBuffer buf = makeBuffer(Math.multiplyExact(maxCompressedWords(inlength), Long.BYTES));
         buf.order(ByteOrder.LITTLE_ENDIAN);
         for (int k = inpos.get(); k < inpos.get() + inlength; ++k) {
             final long val = in[k];
@@ -327,12 +326,16 @@ public class LongVariableByte implements LongCODEC, ByteLongCODEC, SkippableLong
         inpos.set(p + (s!=0 ? 1 : 0));
     }
 
+    private static int maxCompressedWords(int inlength) {
+        long bytes = (long) inlength * MAX_BYTES_PER_INT;
+        return Math.toIntExact((bytes + Long.BYTES - 1) / Long.BYTES);
+    }
+
     @Override
     public int maxHeadlessCompressedLength(IntWrapper compressedPositions, int inlength) {
-        int maxLengthInBytes = inlength * MAX_BYTES_PER_INT;
-        int maxLengthInLongs = (maxLengthInBytes + Long.BYTES - 1) / Long.BYTES;
+        int words = maxCompressedWords(inlength);
         compressedPositions.add(inlength);
-        return maxLengthInLongs;
+        return words;
     }
 
     /**

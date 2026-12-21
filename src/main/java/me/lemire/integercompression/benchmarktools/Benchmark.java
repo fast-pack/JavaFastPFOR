@@ -40,9 +40,9 @@ import me.lemire.integercompression.synth.ClusteredDataGenerator;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.PrintWriter;
-import java.text.DecimalFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Locale;
 
 /**
  * 
@@ -167,13 +167,7 @@ public class Benchmark {
                                 / (compressTime);
                         long decompressSpeed = totalSize * repeat
                                 / (decompressTime);
-                        System.out.println(String.format(
-                                "\t%1$.2f\t%2$d\t%3$d", bitsPerInt,
-                                compressSpeed, decompressSpeed));
-                        csvLog.format("\"%1$s\",%2$d,%3$.2f,%4$d,%5$d\n",
-                                c.toString(), sparsity, bitsPerInt,
-                                compressSpeed, decompressSpeed);
-                        csvLog.flush();
+                        report(csvLog, c.toString(), sparsity, bitsPerInt, compressSpeed, decompressSpeed);
                 }
         }
 
@@ -288,13 +282,7 @@ public class Benchmark {
                                 / (compressTime);
                         long decompressSpeed = totalSize * repeat
                                 / (decompressTime);
-                        System.out.println(String.format(
-                                "\t%1$.2f\t%2$d\t%3$d", bitsPerInt,
-                                compressSpeed, decompressSpeed));
-                        csvLog.format("\"%1$s\",%2$d,%3$.2f,%4$d,%5$d\n",
-                                c.toString(), sparsity, bitsPerInt,
-                                compressSpeed, decompressSpeed);
-                        csvLog.flush();
+                        report(csvLog, c.toString(), sparsity, bitsPerInt, compressSpeed, decompressSpeed);
                 }
         }
 
@@ -349,15 +337,17 @@ public class Benchmark {
          */
         public static void testKamikaze(int[][] data, int repeat,
                 boolean verbose) {
-                DecimalFormat df = new DecimalFormat("0.00");
-                DecimalFormat dfspeed = new DecimalFormat("0");
+                testKamikaze(null, 0, data, repeat, verbose);
+        }
+
+        static void testKamikaze(PrintWriter csvLog, int sparsity, int[][] data, int repeat,
+                boolean verbose) {
                 if (verbose)
                         System.out.println("# kamikaze PForDelta");
                 if (verbose)
                         System.out
                                 .println("# bits per int, compress speed (mis), decompression speed (mis) ");
                 long bef, aft;
-                String line = "";
                 int N = data.length;
                 int totalsize = 0;
                 int maxlength = 0;
@@ -438,12 +428,20 @@ public class Benchmark {
                         }
                 }
 
-                line += "\t" + df.format(size * 32.0 / totalsize);
-                line += "\t" + dfspeed.format(totalsize * repeat / (comptime));
-                line += "\t"
-                        + dfspeed.format(totalsize * repeat / (decomptime));
-                if (verbose)
-                        System.out.println(line);
+                if (verbose) {
+                        report(csvLog, "kamikaze PForDelta", sparsity, size * 32.0 / totalsize,
+                                (long) totalsize * repeat / comptime, (long) totalsize * repeat / decomptime);
+                }
+        }
+
+        private static void report(PrintWriter csvLog, String algorithm, int sparsity,
+                double bitsPerInt, long compressSpeed, long decompressSpeed) {
+                System.out.printf("\t%.2f\t%d\t%d%n", bitsPerInt, compressSpeed, decompressSpeed);
+                if (csvLog != null) {
+                        csvLog.format(Locale.ROOT, "\"%s\",%d,%.2f,%d,%d\n", algorithm, sparsity,
+                                bitsPerInt, compressSpeed, decompressSpeed);
+                        csvLog.flush();
+                }
         }
 
         /**
@@ -511,10 +509,9 @@ public class Benchmark {
                         System.out.println();
                         
                         
-                        // TODO: support CSV log output.
                         testKamikaze(data, repeat, false);
                         testKamikaze(data, repeat, false);
-                        testKamikaze(data, repeat, true);
+                        testKamikaze(csvLog, sparsity, data, repeat, true);
                         System.out.println();
 
                         testCodec(csvLog, sparsity, new IntegratedComposition(

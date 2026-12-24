@@ -10,10 +10,24 @@ on:
 jobs:
   release:
     runs-on: ubuntu-latest
+    # Holds RELEASE_DEPLOY_KEY and accepts only the default branch. The key is what
+    # lets this workflow push to the protected branch and create the tag.
+    environment: release
     permissions:
       contents: write # to automatically create tags
 
     steps:
+      - name: Only admins may release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          role=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" --jq .permission)
+          if [ "$role" != "admin" ]; then
+            echo "::error::Only repository admins may release ($ACTOR has '$role' access)."
+            exit 1
+          fi
+
       - name: Validate release version
         if: ${{ github.event.inputs.releaseVersion != '' }}
         run: |
@@ -28,6 +42,7 @@ jobs:
         with:
           fetch-depth: 0
           ref: master
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -41,6 +56,9 @@ jobs:
         run: |
           git config user.email "actions@github.com"
           git config user.name "GitHub Actions"
+          # Maven pushes to the https URL in the POM: send pushes over SSH instead,
+          # so that they use the deploy key.
+          git config url."git@github.com:".pushInsteadOf "https://github.com/"
 
       - name: Prepare Release
         env:
